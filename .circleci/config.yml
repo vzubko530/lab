@@ -1,0 +1,50 @@
+version: 2.1
+
+executors:
+  python:
+    docker:
+      - image: cimg/python:3.11
+
+commands:
+  install-dependencies:
+    steps:
+      - restore_cache:
+          keys:
+            - pip-v1-{{ arch }}-py311-{{ checksum "requirements.txt" }}
+      - run:
+          name: Install dependencies
+          command: python -m pip install -r requirements.txt
+      - save_cache:
+          key: pip-v1-{{ arch }}-py311-{{ checksum "requirements.txt" }}
+          paths:
+            - ~/.cache/pip
+
+jobs:
+  test:
+    executor: python
+    steps:
+      - checkout
+      - install-dependencies
+      - run:
+          name: Run tests
+          command: python -m pytest -v --junitxml=test-results/pytest.xml
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: test-results
+          destination: test-results
+
+  lint:
+    executor: python
+    steps:
+      - checkout
+      - install-dependencies
+      - run:
+          name: Check formatting
+          command: python -m black --check .
+
+workflows:
+  build-and-test:
+    jobs:
+      - test
+      - lint
